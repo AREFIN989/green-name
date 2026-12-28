@@ -70,7 +70,8 @@ def now():
 
 
 def pause():
-    Prompt.ask('\n[dim]Press Enter to continue[/dim]', default='')
+    if sys.stdin.isatty():
+        Prompt.ask('\n[dim]Press Enter to continue[/dim]', default='')
 
 
 def header():
@@ -222,7 +223,7 @@ def _fullscreen_splash_frame(frame, stage_index):
 
 def intro():
     """Seven-second borderless full-screen splash, followed by access gate."""
-    if os.environ.get("JNL_SKIP_INTRO", "").strip().lower() in {"1", "true", "yes"}:
+    if not sys.stdin.isatty() or os.environ.get("JNL_SKIP_INTRO", "").strip().lower() in {"1", "true", "yes"}:
         _access_gate()
         return
 
@@ -249,6 +250,11 @@ def intro():
 
 def _access_gate():
     """Accept any key (including random/empty) and enter directly."""
+    # Background / non-interactive server (e.g. Ethiodeploy) bypass
+    if not sys.stdin.isatty():
+        console.print("[bold green]Non-interactive mode detected — access gate bypassed.[/bold green]")
+        return
+
     console.clear()
     console.print()
     console.print(Panel(
@@ -486,6 +492,16 @@ def history():
 
 def main():
     init_db(); intro(); prepare_local_user()
+    if not sys.stdin.isatty():
+        console.print('[bold green]MASHUK initialized in non-interactive background mode.[/bold green]')
+        try:
+            while True:
+                time.sleep(60)
+        except KeyboardInterrupt:
+            if current_user and manager.is_running(current_user['id']):
+                manager.stop(current_user['id'], wait=4)
+        return
+
     while True:
         header(); c=counts()
         console.print("[bold bright_cyan]M A S H U K[/bold bright_cyan]",justify="center")
